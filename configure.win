@@ -1,0 +1,14 @@
+#!/bin/sh
+# Windows: link the engine only when AGRIQL_LIBDIR points at agriql.lib / libagriql.a.
+CPPFLAGS_OUT="-I."
+LIBS_OUT=""
+if [ -n "$AGRIQL_LIBDIR" ] && { [ -f "$AGRIQL_LIBDIR/libagriql.a" ] || [ -f "$AGRIQL_LIBDIR/agriql.lib" ] || [ -f "$AGRIQL_LIBDIR/libagriql_ffi.a" ]; }; then
+  lib="agriql"; [ -f "$AGRIQL_LIBDIR/libagriql_ffi.a" ] && lib="agriql_ffi"
+  CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_ENGINE"
+  LIBS_OUT="-L$AGRIQL_LIBDIR -l$lib -lws2_32 -luserenv -lbcrypt -lntdll"
+  echo "configure.win: AgriQL engine in $AGRIQL_LIBDIR"
+else
+  echo "configure.win: AgriQL engine not found; installing without it (aqdb_frame() still works)"
+fi
+sed -e "s|@PKG_CPPFLAGS@|$CPPFLAGS_OUT|" -e "s|@PKG_LIBS@|$LIBS_OUT|" src/Makevars.in > src/Makevars.win
+exit 0

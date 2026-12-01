@@ -1,0 +1,51 @@
+# CRAN-style checks on every push and pull request.
+name: R-CMD-check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.os }} (R ${{ matrix.r }}) ${{ matrix.engine && 'with engine' || 'without engine' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  r: release, engine: true }
+          - { os: ubuntu-latest,  r: devel,   engine: false }
+          - { os: ubuntu-latest,  r: oldrel-1, engine: false }
+          - { os: macos-latest,   r: release, engine: false }
+          - { os: windows-latest, r: release, engine: false }
+    env:
+      AGRIQL_DOWNLOAD: ${{ matrix.engine && 'true' || 'false' }}
+      _R_CHECK_CRAN_INCOMING_REMOTE_: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual", "--as-cran")'
+          error-on: '"warning"'
+          upload-snapshots: false
+      - name: Engine is linked
+        if: matrix.engine
+        shell: Rscript {0}
+        run: |
+          install.packages(".", repos = NULL, type = "source")
+          library(agriql)
+          stopifnot(aqdb_engine_available())
+          cat(aqdb_query(aqdb_connect(), "SHOW VERSION;"), "\n")

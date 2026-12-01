@@ -1,3 +1,9 @@
 src/*.o
 src/*.so
 src/*.dll
+src/Makevars
+src/Makevars.win
+tools/engine/
+*.tar.gz
+*.Rcheck/
+.Rproj.user/

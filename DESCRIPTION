@@ -1,11 +1,22 @@
 Package: agriql
-Title: Client for the AgriQL Engine
-Version: 3.10.1
-Authors@R: person("Sbruice", "Singh", email = "sbruicesingh@haclon.in", role = c("aut", "cre"))
-Description: Runs AgriQL queries through libagriql_ffi. This package is not a database and does not copy the AQDB engine.
+Title: Client for the 'AgriQL' Agricultural Database Engine
+Version: 3.10.1.1
+Authors@R: c(
+    person("Sbruice", "Singh", email = "sbruicesingh@haclon.in", role = c("aut", "cre")),
+    person("Agricultural Service of Product Farm", role = "cph"))
+Description: Runs queries in 'AgriQL', an agriculture-native database language
+    in which measurements keep their units, through the engine's C interface,
+    and converts tab-separated results to data frames. The package installs
+    without the engine library; query functions then explain how to obtain it.
+    This package is a client and does not contain a database engine.
 License: Apache License (== 2.0)
-URL: https://github.com/SbruiceS/agriql-r
+URL: https://github.com/SbruiceS/agriql-r, https://sbruices.r-universe.dev/agriql,
+    https://agriculture-service-of-product-farm.github.io/AgriQL/
 BugReports: https://github.com/SbruiceS/agriql-r/issues
 Encoding: UTF-8
-SystemRequirements: libagriql_ffi
+SystemRequirements: AgriQL engine library 'libagriql' (optional; prebuilt for
+    Linux x86_64 on R-universe)
 NeedsCompilation: yes
+Depends: R (>= 4.0)
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3

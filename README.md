@@ -1,42 +1,47 @@
 # agriql
 
-R client for the AgriQL engine. This package is not a database. `aqdb_query` calls `agriql_execute` in `libagriql_ffi`.
+R client for the [AgriQL](https://agriculture-service-of-product-farm.github.io/AgriQL/)
+engine, the agriculture-native database language in which measurements keep their units.
+This package is a client, not a database.
 
-The only published package is `agriql`. Separate packages for Arrow, geospatial, fusion, and models are not published.
+[![R-CMD-check](https://github.com/SbruiceS/agriql-r/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/SbruiceS/agriql-r/actions/workflows/R-CMD-check.yaml)
+[![r-universe](https://sbruices.r-universe.dev/badges/agriql)](https://sbruices.r-universe.dev/agriql)
 
 ## Install
 
-`libagriql_ffi` must already be on the library path. Build it from [AgriQL](https://github.com/SbruiceS/AgriQL):
-
-```bash
-git clone https://github.com/SbruiceS/AgriQL.git
-cd AgriQL
-cargo build -p agriql-ffi --release
-sudo cp target/release/libagriql_ffi.so /usr/local/lib
-sudo ldconfig
-```
-
-Then, in R:
+From R-universe (a CRAN-style repository built from this GitHub repository):
 
 ```r
-install.packages("remotes")
-remotes::install_github("SbruiceS/agriql-r")
+install.packages("agriql", repos = c("https://sbruices.r-universe.dev", "https://cloud.r-project.org"))
 ```
 
-If the library is not in a default directory:
+On Linux x86_64 the R-universe build includes the AgriQL engine (3.10.1, static).
+On macOS and Windows the package installs without it: `aqdb_frame()` works, and
+`aqdb_query()` explains how to obtain the engine.
+
+From source, with the engine:
 
 ```bash
-AGRIQL_LIBDIR=/path/to/lib R CMD INSTALL .
+AGRIQL_DOWNLOAD=true R CMD INSTALL .        # Linux x86_64: published build, SHA-256 checked
+AGRIQL_LIBDIR=/path/to/lib R CMD INSTALL .  # an engine you already have (libagriql)
 ```
 
 ## Use
 
 ```r
 library(agriql)
-
-db <- aqdb_connect("farm.aqdb")
-text <- aqdb_query(db, "SHOW SCHEMAS;")
-aqdb_frame(text)
+aqdb_engine_available()
+db <- aqdb_connect()                 # or aqdb_connect("season.aqdb")
+cat(aqdb_query(db, "SHOW VERSION;"))
+aqdb_frame("field\tmoisture\nA1\t0.31")
 ```
 
-`aqdb_connect(":memory:")` opens an in-memory engine. A path ending in `.aqdb` opens that file. The package does not parse the file itself.
+## Engine build
+
+The `engine-3.10.1` release holds `agriql-engine-3.10.1-linux-x86_64.tar.gz`: the
+compiled C interface (`lib/libagriql.a`), a header, and the licence. No source code.
+`configure` checks its SHA-256 before using it.
+
+## Licence
+
+Apache License 2.0. © Sbruice Singh, Agricultural Service of Product Farm.

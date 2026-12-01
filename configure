@@ -1,0 +1,88 @@
+#!/bin/sh
+# Finds the AgriQL engine library (libagriql) and writes src/Makevars.
+#
+#   AGRIQL_LIBDIR=/dir      use libagriql.a or libagriql.so / libagriql_ffi.so from /dir
+#   AGRIQL_DOWNLOAD=true    Linux x86_64: fetch the published engine build (SHA-256 checked)
+#   AGRIQL_DOWNLOAD=false   never download
+#
+# Without an engine the package still installs: aqdb_frame() works and the query
+# functions explain how to get the engine. Downloads happen only on R-universe
+# (MY_UNIVERSE is set there) or when AGRIQL_DOWNLOAD=true.
+
+ENGINE_VERSION="3.10.1"
+ENGINE_FILE="agriql-engine-${ENGINE_VERSION}-linux-x86_64.tar.gz"
+ENGINE_URL="https://github.com/SbruiceS/agriql-r/releases/download/engine-${ENGINE_VERSION}/${ENGINE_FILE}"
+ENGINE_SHA256="f2949163136ce95c9bb5bf7da6d517ef3747e38c60d1cf272ab8efc26d77c24f"
+
+RUST_SYSLIBS="-lpthread -ldl -lm -lrt -lutil -lgcc_s"
+CPPFLAGS_OUT="-I."
+LIBS_OUT=""
+FOUND=""
+
+use_dir() {
+  dir="$1"
+  if [ -f "$dir/libagriql.a" ]; then
+    LIBS_OUT="$dir/libagriql.a $RUST_SYSLIBS"; FOUND="static library in $dir"
+  elif [ -f "$dir/libagriql_ffi.a" ]; then
+    LIBS_OUT="$dir/libagriql_ffi.a $RUST_SYSLIBS"; FOUND="static library in $dir"
+  elif ls "$dir"/libagriql.so* "$dir"/libagriql.dylib >/dev/null 2>&1; then
+    LIBS_OUT="-L$dir -Wl,-rpath,$dir -lagriql"; FOUND="shared library in $dir"
+  elif ls "$dir"/libagriql_ffi.so* "$dir"/libagriql_ffi.dylib >/dev/null 2>&1; then
+    LIBS_OUT="-L$dir -Wl,-rpath,$dir -lagriql_ffi"; FOUND="shared library in $dir"
+  fi
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+  else echo ""; fi
+}
+
+# 1. An explicit directory.
+if [ -n "$AGRIQL_LIBDIR" ]; then
+  use_dir "$AGRIQL_LIBDIR"
+  [ -z "$FOUND" ] && echo "configure: no libagriql in AGRIQL_LIBDIR=$AGRIQL_LIBDIR"
+fi
+
+# 2. An installed engine (pkg-config agriql).
+if [ -z "$FOUND" ] && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists agriql 2>/dev/null; then
+  LIBS_OUT="$(pkg-config --libs agriql)"; FOUND="pkg-config agriql"
+fi
+
+# 3. The published Linux x86_64 build.
+want_download="no"
+if [ "$AGRIQL_DOWNLOAD" = "true" ] || { [ -n "$MY_UNIVERSE" ] && [ "$AGRIQL_DOWNLOAD" != "false" ]; }; then
+  want_download="yes"
+fi
+if [ -z "$FOUND" ] && [ "$want_download" = "yes" ]; then
+  if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "x86_64" ]; then
+    mkdir -p tools/engine
+    echo "configure: downloading $ENGINE_URL"
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL --retry 3 -o "tools/$ENGINE_FILE" "$ENGINE_URL"
+    else
+      "${R_HOME}/bin/Rscript" -e "download.file('$ENGINE_URL', 'tools/$ENGINE_FILE', mode = 'wb', quiet = TRUE)"
+    fi
+    got="$(sha256_of "tools/$ENGINE_FILE")"
+    if [ -f "tools/$ENGINE_FILE" ] && [ "$got" = "$ENGINE_SHA256" ]; then
+      tar -xzf "tools/$ENGINE_FILE" -C tools/engine
+      use_dir "$(pwd)/tools/engine/lib"
+    else
+      echo "configure: checksum mismatch or download failed (got '$got'); not using it"
+    fi
+    rm -f "tools/$ENGINE_FILE"
+  else
+    echo "configure: no published engine build for $(uname -s) $(uname -m)"
+  fi
+fi
+
+if [ -n "$FOUND" ]; then
+  echo "configure: AgriQL engine: $FOUND"
+  CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_ENGINE"
+else
+  echo "configure: AgriQL engine not found; installing without it (aqdb_frame() still works)"
+  LIBS_OUT=""
+fi
+
+sed -e "s|@PKG_CPPFLAGS@|$CPPFLAGS_OUT|" -e "s|@PKG_LIBS@|$LIBS_OUT|" src/Makevars.in > src/Makevars
+exit 0
