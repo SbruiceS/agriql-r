@@ -4,7 +4,10 @@ CPPFLAGS_OUT="-I."
 LIBS_OUT=""
 if [ -n "$AGRIQL_LIBDIR" ] && { [ -f "$AGRIQL_LIBDIR/libagriql.a" ] || [ -f "$AGRIQL_LIBDIR/agriql.lib" ] || [ -f "$AGRIQL_LIBDIR/libagriql_ffi.a" ]; }; then
   lib="agriql"; [ -f "$AGRIQL_LIBDIR/libagriql_ffi.a" ] && lib="agriql_ffi"
+  # libagriql_ffi carries the agriql/2 client; the timeout call came after 3.10.1.
   CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_ENGINE"
+  [ "$lib" = "agriql_ffi" ] && CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_WIRE"
+  [ "$lib" = "agriql_ffi" ] && [ -n "$AGRIQL_WIRE_TIMEOUT" ] && CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_WIRE_TIMEOUT"
   LIBS_OUT="-L$AGRIQL_LIBDIR -l$lib -lws2_32 -luserenv -lbcrypt -lntdll"
   echo "configure.win: AgriQL engine in $AGRIQL_LIBDIR"
 else

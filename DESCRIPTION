@@ -1,6 +1,6 @@
 Package: agriql
 Title: Client for the 'AgriQL' Agricultural Database Engine
-Version: 3.10.1.1
+Version: 3.10.1.2
 Authors@R: c(
     person("Sbruice", "Singh", email = "sbruicesingh@haclon.in", role = c("aut", "cre")),
     person("Agricultural Service of Product Farm", role = "cph"))

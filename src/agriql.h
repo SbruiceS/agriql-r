@@ -19,4 +19,15 @@ agriql_error_t *agriql_last_error(agriql_engine_t *db);
 const char *agriql_error_message(const agriql_error_t *e);
 const char *agriql_version(void);
 
+/* agriql/2 client (libagriql_ffi): configure defines AGRIQL_HAVE_WIRE when the library has it,
+ * and AGRIQL_HAVE_WIRE_TIMEOUT for the per-query deadline call (added after 3.10.1). */
+typedef struct agriql_wire agriql_wire_t;
+int agriql_wire_connect(const char *url, const char *security_mode, const char *ca_cert_path,
+                        const char *client_cert_path, const char *client_key_path,
+                        const char *username, const char *secret, agriql_wire_t **out);
+agriql_result_t *agriql_wire_execute(agriql_wire_t *wire, const char *sql);
+int agriql_wire_close(agriql_wire_t *wire);
+const char *agriql_wire_thread_error(void);
+int agriql_wire_set_timeout_ms(agriql_wire_t *wire, unsigned int timeout_ms);
+
 #endif

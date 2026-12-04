@@ -14,7 +14,10 @@ ENGINE_FILE="agriql-engine-${ENGINE_VERSION}-linux-x86_64.tar.gz"
 ENGINE_URL="https://github.com/SbruiceS/agriql-r/releases/download/engine-${ENGINE_VERSION}/${ENGINE_FILE}"
 ENGINE_SHA256="f2949163136ce95c9bb5bf7da6d517ef3747e38c60d1cf272ab8efc26d77c24f"
 
-RUST_SYSLIBS="-lpthread -ldl -lm -lrt -lutil -lgcc_s"
+case "$(uname -s)" in
+  Darwin) RUST_SYSLIBS="-lpthread -lm -liconv -framework CoreFoundation -framework Security" ;;
+  *)      RUST_SYSLIBS="-lpthread -ldl -lm -lrt -lutil -lgcc_s" ;;
+esac
 CPPFLAGS_OUT="-I."
 LIBS_OUT=""
 FOUND=""
@@ -59,14 +62,21 @@ if [ -z "$FOUND" ] && [ "$want_download" = "yes" ]; then
     mkdir -p tools/engine
     echo "configure: downloading $ENGINE_URL"
     if command -v curl >/dev/null 2>&1; then
-      curl -fsSL --retry 3 -o "tools/$ENGINE_FILE" "$ENGINE_URL"
+      # HTTPS only, also across redirects; TLS 1.2 or later.
+      curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 \
+        -o "tools/$ENGINE_FILE" "$ENGINE_URL"
     else
       "${R_HOME}/bin/Rscript" -e "download.file('$ENGINE_URL', 'tools/$ENGINE_FILE', mode = 'wb', quiet = TRUE)"
     fi
     got="$(sha256_of "tools/$ENGINE_FILE")"
     if [ -f "tools/$ENGINE_FILE" ] && [ "$got" = "$ENGINE_SHA256" ]; then
-      tar -xzf "tools/$ENGINE_FILE" -C tools/engine
-      use_dir "$(pwd)/tools/engine/lib"
+      # Verified archive; still refuse absolute paths or .. in its member names.
+      if tar -tzf "tools/$ENGINE_FILE" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
+        echo "configure: the engine archive has unsafe paths; not using it"
+      else
+        tar -xzf "tools/$ENGINE_FILE" -C tools/engine
+        use_dir "$(pwd)/tools/engine/lib"
+      fi
     else
       echo "configure: checksum mismatch or download failed (got '$got'); not using it"
     fi
@@ -76,9 +86,32 @@ if [ -z "$FOUND" ] && [ "$want_download" = "yes" ]; then
   fi
 fi
 
+# Does the library have a symbol? Link a one-line program against it (the autoconf way).
+has_symbol() {
+  CC_R="$("${R_HOME}/bin/R" CMD config CC 2>/dev/null)"
+  [ -z "$CC_R" ] && CC_R=cc
+  # A private directory only: a predictable /tmp name could be pre-created by another user.
+  probe_dir="$(mktemp -d 2>/dev/null)" || return 1
+  [ -d "$probe_dir" ] || return 1
+  printf 'char %s(void);\nint main(void){return (int)(long)&%s == 0;}\n' "$1" "$1" > "$probe_dir/p.c"
+  $CC_R "$probe_dir/p.c" -o "$probe_dir/p" $LIBS_OUT >/dev/null 2>&1
+  rc=$?
+  rm -rf "$probe_dir"
+  return $rc
+}
+
 if [ -n "$FOUND" ]; then
   echo "configure: AgriQL engine: $FOUND"
   CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_ENGINE"
+  if has_symbol agriql_wire_connect; then
+    echo "configure: agriql/2 client: yes"
+    CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_WIRE"
+    if has_symbol agriql_wire_set_timeout_ms; then
+      CPPFLAGS_OUT="$CPPFLAGS_OUT -DAGRIQL_HAVE_WIRE_TIMEOUT"
+    fi
+  else
+    echo "configure: agriql/2 client: no (this library has no agriql_wire_*)"
+  fi
 else
   echo "configure: AgriQL engine not found; installing without it (aqdb_frame() still works)"
   LIBS_OUT=""

@@ -2,22 +2,63 @@
 % Please edit documentation in R/agriql.R
 \name{aqdb_connect}
 \alias{aqdb_connect}
-\title{Open an AgriQL database}
+\title{Open an AgriQL database or connect to a server}
 \usage{
-aqdb_connect(path = ":memory:")
+aqdb_connect(
+  path = ":memory:",
+  security = NULL,
+  ca_cert = NULL,
+  user = NULL,
+  password = NULL,
+  token = NULL,
+  client_cert = NULL,
+  client_key = NULL,
+  timeout = NULL
+)
 }
 \arguments{
-\item{path}{Path to an \code{.aqdb} file, or \code{":memory:"} for a temporary database.}
+\item{path}{Path to an \code{.aqdb} file, \code{":memory:"} for a temporary database, or a
+server address \verb{agriql://host:port[/database]}.}
+
+\item{security}{Server security mode: \code{"local"}, \code{"token"}, \code{"password"} or \code{"mtls"}.}
+
+\item{ca_cert}{PEM file of the CA that signed the server certificate (TLS modes).}
+
+\item{user, password}{User name and password (\code{"password"} mode).}
+
+\item{token}{Bearer token (\code{"token"} mode).}
+
+\item{client_cert, client_key}{Client certificate and key PEM files (\code{"mtls"} mode).}
+
+\item{timeout}{Seconds after which the server stops a statement (at most its own
+30 s limit); \code{NULL} keeps the server's limit.}
 }
 \value{
-An object of class \code{agriql}.
+An object of class \code{agriql} (a file or memory database) or
+\code{agriql_wire} (a server session).
 }
 \description{
-Creates a connection description for an AgriQL database file (\code{.aqdb}) or an
-in-memory database. Each \code{\link[=aqdb_query]{aqdb_query()}} call opens the database, runs the
-statement, and closes it again, so a connection holds no open handle.
+For an AgriQL database file (\code{.aqdb}) or an in-memory database this creates a
+connection description: each \code{\link[=aqdb_query]{aqdb_query()}} call opens the database, runs the
+statement, and closes it again, so the connection holds no open handle.
+}
+\details{
+For a server address \verb{agriql://host:port[/database]} it opens one \code{agriql/2}
+session: plaintext frames on loopback in \code{local} mode, otherwise TLS 1.3 with
+channel-bound authentication, all done by the engine library (this package adds
+no cryptography). Unset arguments are read from the same environment variables
+as \verb{agriql connect}: \code{AGRIQL_SECURITY_MODE}, \code{AGRIQL_TLS_CA}, \code{AGRIQL_AUTH_USER},
+\code{AGRIQL_AUTH_PASSWORD}, \code{AGRIQL_AUTH_TOKEN}, \code{AGRIQL_TLS_CERT} and
+\code{AGRIQL_TLS_KEY}. Close the session with \code{\link[=aqdb_disconnect]{aqdb_disconnect()}}.
 }
 \examples{
 db <- aqdb_connect()
 db
+\dontrun{
+farm <- aqdb_connect("agriql://db.example.org:5471/farm", security = "password",
+                     ca_cert = "ca.pem", user = "agronomist",
+                     password = Sys.getenv("FARM_PASSWORD"))
+aqdb_frame(aqdb_query(farm, "SELECT plot, yield FROM trial.yield ORDER BY yield DESC LIMIT 5;"))
+aqdb_disconnect(farm)
+}
 }

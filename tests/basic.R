@@ -24,3 +24,30 @@ if (aqdb_engine_available()) {
   stopifnot(inherits(msg, "try-error"), grepl("libagriql", msg))
   stopifnot(is.na(aqdb_engine_version()))
 }
+
+# agriql/2 sessions.
+stopifnot(is.logical(aqdb_wire_available()), length(aqdb_wire_available()) == 1L)
+stopifnot(inherits(try(aqdb_connect("agriql://127.0.0.1:1", security = "plaintext"),
+                       silent = TRUE), "try-error"))
+stopifnot(inherits(try(aqdb_timeout(db, 1), silent = TRUE), "try-error"))
+stopifnot(is.null(aqdb_disconnect(db)))
+if (aqdb_wire_available()) {
+  # Nothing listens on port 1: a clear connection error, not a hang or a crash.
+  refused <- try(aqdb_connect("agriql://127.0.0.1:1", security = "local"), silent = TRUE)
+  stopifnot(inherits(refused, "try-error"))
+}
+url <- Sys.getenv("AGRIQL_TEST_URL", "")
+if (nzchar(url) && aqdb_wire_available()) {
+  s <- aqdb_connect(url, security = "local")
+  stopifnot(inherits(s, "agriql_wire"))
+  aqdb_query(s, "CREATE TABLE r_plots (id INT32 PRIMARY KEY, crop TEXT, y FLOAT64 UNIT T_PER_HA);")
+  aqdb_query(s, "INSERT INTO r_plots VALUES (1, 'maize', 4.5), (2, 'wheat', 3.0);")
+  f <- aqdb_frame(aqdb_query(s, "SELECT id, crop FROM r_plots WHERE y > 3500 KG_PER_HA;"))
+  stopifnot(identical(f$crop, "maize"), !any(grepl("^lsn=", f$id)))
+  err <- try(aqdb_query(s, "SELECT nope FROM r_plots;"), silent = TRUE)
+  stopifnot(inherits(err, "try-error"), grepl("AGRIQL-", err))
+  aqdb_timeout(s, NULL)
+  aqdb_disconnect(s)
+  stopifnot(inherits(try(aqdb_query(s, "SHOW VERSION;"), silent = TRUE), "try-error"))
+  cat("agriql/2 live tests passed against", url, "\n")
+}

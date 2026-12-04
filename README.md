@@ -36,6 +36,22 @@ cat(aqdb_query(db, "SHOW VERSION;"))
 aqdb_frame("field\tmoisture\nA1\t0.31")
 ```
 
+A server address opens an `agriql/2` session (TLS 1.3 and channel-bound login in remote
+modes, done by the engine library):
+
+```r
+farm <- aqdb_connect("agriql://db.example.org:5471/farm", security = "password",
+                     ca_cert = "ca.pem", user = "agronomist",
+                     password = Sys.getenv("FARM_PASSWORD"), timeout = 10)
+aqdb_frame(aqdb_query(farm, "SELECT plot, yield FROM trial.yield ORDER BY yield DESC LIMIT 5;"))
+aqdb_disconnect(farm)
+```
+
+Unset arguments come from the `agriql connect` environment variables
+(`AGRIQL_SECURITY_MODE`, `AGRIQL_TLS_CA`, `AGRIQL_AUTH_USER`, `AGRIQL_AUTH_PASSWORD`,
+`AGRIQL_AUTH_TOKEN`, `AGRIQL_TLS_CERT`, `AGRIQL_TLS_KEY`). `aqdb_wire_available()` tells
+whether the installed engine library has the server client.
+
 ## Engine build
 
 The `engine-3.10.1` release holds `agriql-engine-3.10.1-linux-x86_64.tar.gz`: the
